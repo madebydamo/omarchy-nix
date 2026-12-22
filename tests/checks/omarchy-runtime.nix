@@ -287,7 +287,7 @@ pkgs.runCommand "omarchy-runtime-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
   done
   timeout 15 env HOME="$testHome" T3CODE_HOME="$testHome/.local/share/t3code" PATH="$probeBin:$bin:$PATH" \
     "$bin/omarchy-install-ai-t3-code" stable --no-launch
-  grep -qxF 'omarchy-nix-add:install.ai.t3-code' "$OMARCHY_TEST_CALLS"
+  grep -qxF 'omarchy-nix-add:install.ai.desktop.t3-code' "$OMARCHY_TEST_CALLS"
   grep -qxF 'omarchy-theme-set-t3code:' "$OMARCHY_TEST_CALLS"
   if env HOME="$testHome" T3CODE_HOME="$testHome/.local/share/t3code" PATH="$probeBin:$bin:$PATH" \
     "$bin/omarchy-install-t3code-app" nightly; then
@@ -296,7 +296,7 @@ pkgs.runCommand "omarchy-runtime-check" { nativeBuildInputs = [ pkgs.jq ]; } ''
   fi
   timeout 15 env HOME="$testHome" T3CODE_HOME="$testHome/.local/share/t3code" PATH="$probeBin:$bin:$PATH" \
     "$bin/omarchy-remove-ai-t3-code"
-  grep -qxF 'omarchy-nix-remove:install.ai.t3-code' "$OMARCHY_TEST_CALLS"
+  grep -qxF 'omarchy-nix-remove:install.ai.desktop.t3-code' "$OMARCHY_TEST_CALLS"
 
   [[ $bad == 0 ]] || exit 1
   touch $out

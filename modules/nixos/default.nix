@@ -1199,14 +1199,6 @@ in
           source = "${cfg.package}/share/omarchy/etc/xdg/kitty/kitty.conf";
         };
 
-        # mpv system defaults (upstream etc/mpv/mpv.conf, 33783b1): hardware
-        # decoding through the reliable-decoders list with software fallback.
-        # mpv reads /etc/mpv/mpv.conf as its system config; ~/.config/mpv
-        # keeps overriding it.
-        environment.etc."mpv/mpv.conf" = lib.mkIf (cfg.package != null) {
-          source = "${cfg.package}/share/omarchy/etc/mpv/mpv.conf";
-        };
-
         # Omarchy's own XKB option (upstream etc/xkb, 33783b1): Caps Lock
         # stays Caps Lock and Shift + Caps Lock becomes Compose — stock XKB
         # has no such option, so the rules file includes the system rules
@@ -1567,6 +1559,7 @@ in
                 socat
                 gnused
                 coreutils
+                desktop-file-utils
                 systemd
                 glib
               ])

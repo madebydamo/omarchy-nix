@@ -21,10 +21,10 @@ pkgs.runCommand "omarchy-icon-font" { } ''
   upstream = TTFont("${inputs.omarchy-src}/default/fonts/omarchy/omarchy.ttf").getBestCmap()
   assert all(cmap.get(cp) == glyph for cp, glyph in upstream.items()), "injection overwrote an upstream glyph"
   assert cmap.get(0xE90F) == "tailscale", "Tailscale mark (U+E90F) missing from the menu icon font"
-  assert cmap.get(0xE910) == "zcode", "ZCode mark (U+E910) missing from the menu icon font"
+  assert cmap.get(0xE9F0) == "zcode", "ZCode mark (U+E9F0) missing from the menu icon font"
   family = font["name"].getDebugName(1)
   assert family == "omarchy", f"icon font family changed: {family}"
-  print(f"menu icon font: {len(cmap)} codepoints, U+E90F -> tailscale, U+E910 -> zcode, family {family}")
+  print(f"menu icon font: {len(cmap)} codepoints, U+E90F -> tailscale, U+E9F0 -> zcode, family {family}")
   '
   touch $out
 ''

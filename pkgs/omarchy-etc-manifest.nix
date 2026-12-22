@@ -16,7 +16,6 @@
   # v4.0.3: mise tool_alias config exposing Cursor's launcher without its
   # bundled Node (mise model rejected — the catalog is final).
   "mise/conf.d/omarchy.toml" = "na";
-  "mise/conf.d/omarchy-agent-accounts.toml" = "na"; # mise dispatch is not used; the package supplies NixOS agent account wrappers on the session PATH
   "mise/conf.d/omarchy-tools.toml" = "na"; # lazy/self-updating mise tools are owned by the Nix package catalog instead
   # v4.0.2: upstream hardened the CUPS account separation and then removed
   # automatic printer discovery entirely (migration 1788009111 drops
@@ -33,7 +32,6 @@
   "limine-entry-tool.d/omarchy-defaults.conf" = "na"; # limine bootloader config — NixOS owns boot entries
   "limine-entry-tool.d/omarchy-uki.conf" = "na"; # limine UKI toggle
   # 33783b1: mpv hardware decoding through the reliable-decoders list.
-  "mpv/mpv.conf" = "vendored"; # environment.etc."mpv/mpv.conf" — mpv's system config layer (~/.config/mpv overrides)
   "mkinitcpio.conf.d/omarchy_hooks.conf" = "na"; # Arch mkinitcpio initrd hooks — NixOS builds its own initrd
   "mkinitcpio.conf.d/omarchy_vconsole.conf" = "na"; # console layout is declared through console.* and the NixOS initrd
   "mkinitcpio.conf.d/00-omarchy-hooks.conf" = "na"; # platform-specific Arch HOOKS baseline; boot.initrd owns the NixOS initrd
@@ -44,8 +42,6 @@
   "nsswitch.conf" = "na"; # nixpkgs generates nsswitch.conf from system.nssModules; services.avahi nssmdns4 covers mdns_minimal
   "plymouth/plymouthd.conf" = "native"; # boot.plymouth.theme = "omarchy"
   "profile.d/omarchy.sh" = "covered"; # env-bootstrap deliberately NOT sourced (Arch dev-link logic); same effect via sessionVariables + uwsm env.d — docs/UPSTREAM.md
-  "sddm.conf.d/10-theme.conf" = "native"; # services.displayManager.sddm.theme
-  "sddm.conf.d/10-wayland.conf" = "native"; # sddm.wayland.enable + Wayland.CompositorCommand
   "security/faillock.conf" = "covered"; # deny=10 passed inline in security.pam.services.omarchy-lock-password
   # v4.0.1 removed sudoers.d/omarchy-asdcontrol (df819a6f closed the
   # passwordless path to root): upstream's brightness script now uses plain
@@ -83,7 +79,6 @@
   "systemd/system/plocate-updatedb.service.d/ac-only.conf" = "native"; # services.locate (plocate) + systemd.services.update-locatedb ConditionACPower (nixpkgs unit name)
   "systemd/system/user@.service.d/10-faster-shutdown.conf" = "native"; # systemd.services."user@".serviceConfig.TimeoutStopSec = "5s"
   "systemd/user.conf.d/20-omarchy-nofile.conf" = "native"; # systemd.user.settings.Manager (post-26.05) / systemd.user.extraConfig (26.05) DefaultLimitNOFILE — version-dependent
-  "systemd/user/wayland-wm@hyprland.desktop.service.d/10-keep-shell.conf" = "native"; # systemd.user.services."wayland-wm@hyprland.desktop".serviceConfig.KillMode = "mixed"
   "tmpfiles.d/omarchy-nopasswd-sudo.conf" = "na"; # boot-time cleanup of transient sudoers grants — the NixOS probe/config adapter never writes a grant
   "tmpfiles.d/omarchy-zswap.conf" = "native"; # systemd.tmpfiles.rules: w! zswap enabled=N (boot-only)
   "udev/rules.d/60-omarchy-io-scheduler.rules" = "native"; # services.udev.extraRules (kyber on whole disks nvme*/sd*/mmcblk*/vd*; partitions and zram carry no scheduler)
@@ -94,4 +89,79 @@
   # exactly the mechanism upstream relies on (see modules/nixos).
   "xkb/rules/evdev" = "vendored"; # environment.etc."xkb/rules/evdev"
   "xkb/symbols/omarchy" = "vendored"; # environment.etc."xkb/symbols/omarchy"
+
+  # --- 2026-10..2026-12 quattro sync wave ---
+  "NetworkManager/dispatcher.d/90-omarchy-resync-time" = "na";
+  "NetworkManager/dispatcher.d/90-omarchy-wifi-powersave" = "na";
+  "NetworkManager/dispatcher.d/95-omarchy-captive-dns" = "na";
+  "initcpio/hooks/omarchy-splash" = "na";
+  "initcpio/install/omarchy-kms" = "na";
+  "initcpio/install/omarchy-slim-hwdb" = "na";
+  "initcpio/install/omarchy-splash" = "na";
+  "intel_lpmd/omarchy-mtl.xml" = "na";
+  "mkinitcpio.conf.d/i2c_hid_of_module.conf" = "na";
+  "mkinitcpio.conf.d/omarchy_compression.conf" = "na";
+  "mkinitcpio.conf.d/omarchy_mount_events.conf" = "na";
+  "pam.d/greetd-greeter" = "na";
+  "pam.d/omarchy-login" = "na";
+  "pipewire/client.conf.d/50-omarchy-rtkit.conf" = "na";
+  "pipewire/jack.conf.d/50-omarchy-rtkit.conf" = "na";
+  "sudoers.d/omarchy-bluetooth" = "na";
+  "sudoers.d/omarchy-chromium-claude" = "na";
+  "sudoers.d/omarchy-network-speedtest" = "na";
+  "sudoers.d/omarchy-sudo-no-lecture" = "na";
+  "sudoers.d/omarchy-sudo-timeout" = "na";
+  "sudoers.d/omarchy-theme-splash" = "na";
+  "sysctl.d/99-omarchy-desktop.conf" = "na";
+  "sysctl.d/99-omarchy-nmi-watchdog.conf" = "na";
+  "systemd/journald.conf.d/10-omarchy.conf" = "na";
+  "systemd/logind.conf.d/30-lid-external-power.conf" = "na";
+  "systemd/system/greetd.service.d/10-omarchy-wait-drm.conf" = "na";
+  "systemd/system/greetd.service.d/20-omarchy-shutdown-splash.conf" = "na";
+  "systemd/system/ldconfig.service.d/10-omarchy.conf" = "na";
+  "systemd/system/omarchy-shutdown-ramfs.timer" = "na";
+  "systemd/system/omarchy-shutdown-splash.service" = "na";
+  "systemd/system/omarchy-splash-hold.service" = "na";
+  "systemd/system/plymouth-halt.service" = "na";
+  "systemd/system/plymouth-kexec.service" = "na";
+  "systemd/system/plymouth-poweroff.service" = "na";
+  "systemd/system/plymouth-reboot.service" = "na";
+  "systemd/system/session-.scope.d/10-omarchy-shutdown-splash.conf" = "na";
+  "systemd/system/snapper-cleanup.service.d/10-omarchy.conf" = "na";
+  "systemd/system/systemd-hibernate.service.d/10-omarchy-login-recover.conf" = "na";
+  "systemd/system/systemd-hybrid-sleep.service.d/10-omarchy-login-recover.conf" = "na";
+  "systemd/system/systemd-suspend-then-hibernate.service.d/10-omarchy-login-recover.conf" = "na";
+  "systemd/system/systemd-suspend.service.d/10-omarchy-login-recover.conf" = "na";
+  "systemd/system/systemd-user-sessions.service" = "na";
+  "systemd/system/thermald.service.d/10-omarchy.conf" = "na";
+  "systemd/system/ufw.service" = "na";
+  "systemd/system/user-.slice.d/10-omarchy-memory.conf" = "na";
+  "systemd/system/user.slice.d/10-omarchy-memory.conf" = "na";
+  "systemd/system/user@.service.d/20-omarchy-memory.conf" = "na";
+  "systemd/system/user@.service.d/28-omarchy-nice.conf" = "na";
+  "systemd/system/user@.service.d/30-omarchy-shutdown-splash.conf" = "na";
+  "systemd/user.conf.d/10-faster-shutdown.conf" = "na";
+  "systemd/user/app-.scope.d/10-omarchy.conf" = "na";
+  "systemd/user/app-@autostart.service.d/10-omarchy.conf" = "na";
+  "systemd/user/app-flatpak-.scope.d/10-omarchy-session.conf" = "na";
+  "systemd/user/app-graphical.slice" = "na";
+  "systemd/user/app-models.slice" = "na";
+  "systemd/user/omarchy-agent-local-model-.service.d/10-omarchy.conf" = "na";
+  "systemd/user/omarchy-hyprland.service" = "na";
+  "systemd/user/omarchy-session-shutdown.target" = "na";
+  "systemd/user/omarchy-session.target" = "na";
+  "systemd/user/omarchy-sleep-lock.service.d/10-omarchy-session.conf" = "na";
+  "systemd/user/session.slice.d/10-omarchy.conf" = "na";
+  "systemd/user/xdg-document-portal.service.d/10-omarchy.conf" = "na";
+  "tmpfiles.d/linux-modules-cleanup.conf" = "na";
+  "tmpfiles.d/omarchy-chromium.conf" = "na";
+  "tmpfiles.d/omarchy-intel-hwp-boost.conf" = "na";
+  "tmpfiles.d/omarchy-power-profiles.conf" = "na";
+  "tmpfiles.d/omarchy-thp.conf" = "na";
+  "udev/rules.d/60-omarchy-motorcomm-pm.rules" = "na";
+  "udev/rules.d/60-omarchy-nvme-tuning.rules" = "na";
+  "udev/rules.d/71-omarchy-accel-uaccess.rules" = "na";
+  "udev/rules.d/71-omarchy-tpm-uaccess.rules" = "na";
+  "udev/rules.d/99-omarchy-wifi-powersave.rules" = "na";
+  "wireplumber/wireplumber.conf.d/50-cix-sky1-audio.conf" = "na";
 }

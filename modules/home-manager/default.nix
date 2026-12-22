@@ -325,7 +325,6 @@ in
           ${seedStub effPkg "fcitx5/conf/clipboard.conf"}
           ${seedStub effPkg "fcitx5/conf/xcb.conf"}
           ${seedStubFrom fcitx5WaylandConf "fcitx5/conf/wayland.conf"}
-          ${seedStub effPkg "imv/config"}
           ${seedStub effPkg "wireplumber/wireplumber.conf.d/bluetooth-a2dp-autoconnect.conf"}
           ${seedStub effPkg "wireplumber/wireplumber.conf.d/kef-lsx-no-suspend.conf"}
 

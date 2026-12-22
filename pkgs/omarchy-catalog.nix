@@ -66,12 +66,6 @@
         "firefox-bin-unwrapped"
       ];
     };
-    "install.service.spotify" = {
-      arch = "spotify";
-      pkgs = [ "spotify" ];
-      binaries = [ "spotify" ];
-      unfreeNames = [ "spotify" ];
-    };
     "install.service.signal" = {
       arch = "signal-desktop";
       pkgs = [ "signal-desktop" ];
@@ -164,13 +158,13 @@
       binaries = [ "kitty" ];
     };
     # --- AI ---
-    "install.ai.lm-studio" = {
+    "install.ai.desktop.lm-studio" = {
       arch = "lmstudio-bin";
       pkgs = [ "lmstudio" ];
       binaries = [ "lm-studio" ];
       unfreeNames = [ "lmstudio" ];
     };
-    "install.ai.ollama" = {
+    "install.ai.cli.ollama" = {
       arch = "ollama";
       feature = "ollama";
       binaries = [ "ollama" ];
@@ -179,7 +173,7 @@
     # choice upstream (Arch installs it via its own pacman package + CLI
     # installer). The nixpkgs package is MIT but currently flagged insecure
     # (2026.5.7) — the permit is entry-scoped (applied only when selected).
-    "install.ai.openclaw" = {
+    "install.ai.desktop.openclaw" = {
       arch = "openclaw";
       pkgs = [ "openclaw" ];
       binaries = [ "openclaw" ];
@@ -208,7 +202,7 @@
     # hence the arch name t3code-bin with the t3code-desktop binary here).
     # The pin's 0.0.24 bundles electron 40.10.5, flagged insecure (EOL) —
     # entry-scoped permit, applied only when the entry is selected.
-    "install.ai.t3-code" = {
+    "install.ai.desktop.t3-code" = {
       arch = "t3code-bin";
       pkgs = [ "t3code" ];
       binaries = [ "t3code-desktop" ];

@@ -52,6 +52,8 @@
   writeText,
   glib,
   makeWrapper,
+  lua5_4,
+  perl,
   python3,
   bash,
   coreutils,
@@ -97,7 +99,7 @@ let
     "install.ai.claude-desktop": {"icon":"","iconFont":"omarchy","label":"Claude Desktop","disabled":"omarchy-pkg-present claude-desktop","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.claude-desktop'"},
     "install.ai.omp": {"icon":"󱚤","label":"Oh My Pi","when":"! omarchy-pkg-present omp","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.omp'"},
     "install.ai.hermes": {"icon":"󱚤","label":"Hermes","when":"! omarchy-pkg-present hermes","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.hermes'"},
-    "install.ai.zcode": {"icon":"","iconFont":"omarchy","label":"ZCode","disabled":"omarchy-pkg-present z-code-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.zcode'"},
+    "install.ai.zcode": {"icon":"","iconFont":"omarchy","label":"ZCode","disabled":"omarchy-pkg-present z-code-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.zcode'"},
   '';
 in
 
@@ -120,7 +122,7 @@ stdenv.mkDerivation (finalAttrs: {
   postPatch = ''
         substituteInPlace default/bash/env-bootstrap \
           --replace-fail "/usr/share/omarchy" "$out/share/omarchy" \
-          --replace-fail 'omarchy_wrapper_dir="''${MISE_DATA_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/mise}/command-wrappers/bin"' \
+          --replace-fail 'omarchy_wrapper_dir="$HOME/.local/state/omarchy/agent-accounts/bin"' \
             'omarchy_wrapper_dir="''${OMARCHY_PATH%/}/agent-wrappers"'
 
         # fzf key bindings (Ctrl-R/Ctrl-T/Alt-C) live in the fzf package's
@@ -247,16 +249,6 @@ stdenv.mkDerivation (finalAttrs: {
         # ids went with them — see the runtime manifest.)
 
         # omarchy-launch-browser and omarchy-launch-webapp resolve the .desktop
-        # via a fixed brace list of data dirs. Arch has /usr/share/applications;
-        # NixOS puts system apps in /run/current-system/sw/share/applications.
-        # Add that path so chromium (and any other default) resolves after
-        # xdg-settings. Webapps used to skip the Exec= lookup and hand
-        # --app=https://… to uwsm-app as the application path.
-        substituteInPlace bin/omarchy-launch-browser bin/omarchy-launch-webapp \
-          --replace-fail \
-            '{~/.local,~/.nix-profile,/usr}/share/applications' \
-            '{~/.local,~/.nix-profile,/run/current-system/sw,/usr}/share/applications'
-
         # chromium-flags.conf seed: --load-extension points at the Arch
         # /usr/share/omarchy. Point it at the system-profile path instead —
         # stable across rebuilds (/share/omarchy is in environment.pathsToLink,
@@ -286,7 +278,7 @@ stdenv.mkDerivation (finalAttrs: {
         # unit exists, so first-run (set -euo pipefail) still completes
         # without owe; the hook source moves off /usr/share.
         substituteInPlace install/user/first-run/enable-user-units.sh \
-          --replace-fail $'  bt-agent.service \\\n  owed.service \\\n' $'  bt-agent.service \\\n' \
+          --replace-fail $'  bt-agent.service\n  owed.service\n' $'  bt-agent.service\n' \
           --replace-fail \
             'omarchy-hook-install theme-set /usr/share/owe/10-owe-sync' \
             $'if systemctl --user cat owed.service >/dev/null 2>&1; then\n  systemctl --user enable --now owed.service\n  omarchy-hook-install theme-set /run/current-system/sw/share/owe/10-owe-sync\nfi'
@@ -300,7 +292,7 @@ stdenv.mkDerivation (finalAttrs: {
         # user-scope remainder (uwsm session LANG + the language marker +
         # CJK input-method seeding) runs unchanged. The orphaned sudoers
         # probe and generator lookup go with them.
-        substituteInPlace bin/omarchy-language \
+        substituteInPlace bin/omarchy-locale-session \
           --replace-fail $'generate_locale() {\n  local code=$1 locale=$2\n  locale_generated "$locale" && return\n\n  if (( EUID == 0 )); then\n    "$generator" "$code"\n  elif generator_is_passwordless "$code"; then\n    sudo -n "$generator" "$code"\n  elif [[ -t 0 ]]; then\n    # A terminal can carry sudo\'s own prompt.\n    sudo "$generator" "$code"\n  else\n    # Picked from the menu there is no terminal, so polkit asks on screen.\n    pkexec "$generator" "$code"\n  fi\n}' \
             $'generate_locale() {\n  local code=$1 locale=$2\n  locale_generated "$locale" && return\n\n  # omarchy-nix: locales are declarative (i18n.supportedLocales).\n  echo "NixOS: the $locale locale is not generated — add it to i18n.supportedLocales in your flake config, rebuild, then pick the language again." >&2\n  return 1\n}' \
           --replace-fail $'# Generating a locale is the one step that needs root. The helper does it from\n# a registry code alone, at the path etc/sudoers.d/omarchy-locale-generate\n# names, so the passwordless rule matches even where $OMARCHY_PATH points at a\n# checkout; without the package (a bare dev checkout) the checkout\'s own copy\n# runs, behind a password prompt.\ngenerator=/usr/bin/omarchy-locale-generate\n[[ -x $generator ]] || generator=$OMARCHY_PATH/bin/omarchy-locale-generate\n\n# True when sudo would run the helper for this code without a password. `sudo\n# -l` alone only says a command is permitted, which the blanket %wheel rule\n# answers yes to; the long listing prints the matched entry\'s tags, so\n# !authenticate is the grant and nothing else. Under -n it prompts for\n# nothing, so a machine whose omarchy-settings predates the grant falls\n# through to a prompt instead of failing.\ngenerator_is_passwordless() {\n  sudo -n -l -l "$generator" "$1" 2>/dev/null | grep -q \'!authenticate\'\n}\n\n' ""
@@ -322,10 +314,6 @@ stdenv.mkDerivation (finalAttrs: {
           fi
           cat >"$1"
         }
-        overwrite_upstream install/user/mise.sh <<'EOF'
-    # omarchy-nix: mise is Arch packaging; intentionally no-op on NixOS.
-    exit 0
-    EOF
         overwrite_upstream install/user/mise-work.sh <<'EOF'
     # omarchy-nix: mise-work is Arch packaging; intentionally no-op on NixOS.
     exit 0
@@ -367,30 +355,12 @@ stdenv.mkDerivation (finalAttrs: {
                          'cp --no-preserve=mode "$OMARCHY_PATH/icon.txt"'
 
         # nixpkgs wraps ttfx (the Rust tte port, v4.0.0) with makeWrapper,
-        # so the process comm is ".ttfx-wrapped" and `pgrep/pkill -x ttfx`
-        # never match. The screensaver's inner wait loop then exits
-        # instantly and the outer while-true respawns ttfx in a tight loop
-        # (~300MB RSS each) until the kernel OOM-kills the whole session.
-        # Tolerate both the bare and the wrapped comm name (ERE, anchored
-        # by -x). Keep the pattern <=15 chars: without -f, pgrep/pkill warn
-        # "pattern ... longer than 15 characters" on EVERY call — and this
-        # pgrep runs once per second in the wait loop, so the warnings pile
-        # up in the terminal buffer behind the ttfx canvas and flash at
-        # every effect change.
-        substituteInPlace bin/omarchy-screensaver \
-          --replace-fail 'pgrep -t "''${tty#/dev/}" -x ttfx' \
-                         'pgrep -t "''${tty#/dev/}" -x "\.?ttfx.*"' \
-          --replace-fail 'pkill -x ttfx' \
-                         'pkill -x "\.?ttfx.*"'
-
         # Upstream's recorder helper now resolves each candidate's /proc exe,
         # so the old command-line matching patches are no longer needed.
 
         substituteInPlace bin/omarchy-refresh-applications \
-          --replace-fail 'cp "$OMARCHY_PATH"/applications/*.desktop' \
-                         'cp --no-preserve=mode "$OMARCHY_PATH"/applications/*.desktop' \
-          --replace-fail 'cp "$OMARCHY_PATH/default/alacritty/Alacritty.desktop"' \
-                         'cp --no-preserve=mode "$OMARCHY_PATH/default/alacritty/Alacritty.desktop"'
+          --replace-fail 'cp -t ~/.local/share/applications -- "''${launchers[@]}"' \
+                         'cp --no-preserve=mode -t ~/.local/share/applications -- "''${launchers[@]}"'
 
         substituteInPlace bin/omarchy-install-terminal \
           --replace-fail 'cp "$OMARCHY_PATH/default/alacritty/$desktop_id"' \
@@ -542,7 +512,6 @@ stdenv.mkDerivation (finalAttrs: {
           bin/omarchy-upgrade-to-quattro \
           bin/omarchy-install-service-1password \
           bin/omarchy-install-service-dropbox \
-          bin/omarchy-install-service-spotify \
           bin/omarchy-install-service-signal \
           bin/omarchy-install-service-tailscale \
           bin/omarchy-install-service-nordvpn \
@@ -587,8 +556,8 @@ stdenv.mkDerivation (finalAttrs: {
         # module (blocks K/L), so runtime writes are both wrong and impossible.
         for s in \
           bin/omarchy-apply-lock \
-          bin/omarchy-setup-security-fingerprint \
-          bin/omarchy-remove-security-fingerprint
+          bin/omarchy-apply-fingerprint-pam \
+          bin/omarchy-security-fingerprint
         do
           name=$(basename "$s")
           overwrite_upstream "$s" <<EOF
@@ -639,7 +608,7 @@ stdenv.mkDerivation (finalAttrs: {
         # declarative stub; only the hardcoded /usr/bin/chatgpt launch path
         # is dead on NixOS (binaries live on PATH).
         substituteInPlace bin/omarchy-install-ai-chatgpt \
-          --replace-fail 'uwsm-app -- /usr/bin/chatgpt' 'uwsm-app -- chatgpt'
+          --replace-fail 'omarchy-launch-app -- /usr/bin/chatgpt' 'omarchy-launch-app -- chatgpt'
 
         # T3 Code stays in the Nix catalog; upstream's AppImage migration
         # does not replace the system package or choose a second update channel.
@@ -651,7 +620,7 @@ stdenv.mkDerivation (finalAttrs: {
     # omarchy:hidden=true
     set -euo pipefail
     case "''${1:-stable}" in
-      stable) exec omarchy-nix-add install.ai.t3-code ;;
+      stable) exec omarchy-nix-add install.ai.desktop.t3-code ;;
       *) echo "NixOS: T3 Code's version is selected by the consumer flake, not an AppImage channel." >&2; exit 1 ;;
     esac
     EOF
@@ -687,7 +656,7 @@ stdenv.mkDerivation (finalAttrs: {
         substituteInPlace bin/omarchy-remove-ai-claude \
           --replace-fail 'omarchy-pkg-drop claude-desktop' 'omarchy-nix-remove install.ai.claude-desktop'
         substituteInPlace bin/omarchy-remove-ai-t3-code \
-          --replace-fail 'omarchy-pkg-drop t3code-bin t3code-nightly-bin' 'omarchy-nix-remove install.ai.t3-code'
+          --replace-fail 'omarchy-pkg-drop t3code-bin t3code-nightly-bin' 'omarchy-nix-remove install.ai.desktop.t3-code'
 
         substituteInPlace default/omarchy/omarchy-menu.jsonc \
           --replace-fail '[[ -f \"$HOME/.local/share/t3code/T3-Code.AppImage\" ]] || omarchy-pkg-present t3code-bin || omarchy-pkg-present t3code-nightly-bin' 'omarchy-pkg-present t3code-bin' \
@@ -703,184 +672,33 @@ stdenv.mkDerivation (finalAttrs: {
           --replace-fail 'sudo rm -rf /var/lib/ollama' \
                          'echo "NixOS: /var/lib/ollama is services.ollama state — remove it yourself if you want the models gone."'
 
-        # omarchy-setup-security-sshd: the daemon + firewall are declarative
-        # (services.openssh.enable opens port 22 on NixOS); the useful
-        # user-state subset — authorizing SSH keys — is kept.
-        overwrite_upstream bin/omarchy-setup-security-sshd <<'EOF'
+        # omarchy-security-sshd: the daemon + firewall are declarative
+        # (services.openssh.enable opens port 22 on NixOS); keep the useful
+        # --active status probe and declarative note.
+        overwrite_upstream bin/omarchy-security-sshd <<'EOF'
     #!/bin/bash
-    # omarchy:summary=Authorize an SSH public key (the sshd daemon is declarative on NixOS)
-    # omarchy:args=[--key=<public-key>]
-    # omarchy:examples=omarchy-setup-security-sshd | omarchy-setup-security-sshd --key="ssh-ed25519 AAAA... user@host"
-
+    # omarchy:summary=Manage OpenSSH server status (daemon is declarative on NixOS)
+    # omarchy:args=[--active|--disable]
     set -e
-
-    AUTHORIZED_KEYS="$HOME/.ssh/authorized_keys"
-    KEY=""
-
-    for arg in "$@"; do
-      case "$arg" in
-      --key=*) KEY="''${arg#--key=}" ;;
-      -h | --help)
-        echo "Usage: omarchy-setup-security-sshd [--key=<public-key>]"
-        echo
-        echo "Authorizes an SSH key (from GitHub, pasted, or passed via --key)."
-        echo "On NixOS the OpenSSH daemon itself is declarative:"
-        echo "  services.openssh.enable = true  (opens the firewall port automatically)"
-        exit 0
-        ;;
-      *)
-        echo "omarchy-setup-security-sshd: unknown option '$arg'. Try --help." >&2
-        exit 2
-        ;;
-      esac
-    done
-
-    valid_key() {
-      ssh-keygen -lf /dev/stdin <<<"$1" >/dev/null 2>&1
-    }
-
-    authorize_key() {
-      local key="$1"
-
-      if ! valid_key "$key"; then
-        echo -e "\e[31mNot a valid SSH public key: $key\e[0m" >&2
-        return 1
-      fi
-
-      mkdir -p "$HOME/.ssh"
-      chmod 700 "$HOME/.ssh"
-      touch "$AUTHORIZED_KEYS"
-      chmod 600 "$AUTHORIZED_KEYS"
-
-      if grep -qxF "$key" "$AUTHORIZED_KEYS"; then
-        echo "Key already authorized: $(ssh-keygen -lf /dev/stdin <<<"$key")"
-      else
-        echo "$key" >>"$AUTHORIZED_KEYS"
-        echo "Authorized key: $(ssh-keygen -lf /dev/stdin <<<"$key")"
-      fi
-    }
-
-    authorize_keys_from_github() {
-      local username keys added=0
-
-      username=$(gum input --prompt "GitHub username> " --placeholder "dhh") || exit 1
-      if [[ -z $username ]]; then
-        echo -e "\e[31mNo GitHub username given.\e[0m" >&2
-        exit 1
-      fi
-
-      echo "Fetching keys from https://github.com/$username.keys..."
-      if ! keys=$(curl -fsSL "https://github.com/$username.keys") || [[ -z $keys ]]; then
-        echo -e "\e[31mCould not fetch any SSH keys for GitHub user '$username'.\e[0m" >&2
-        exit 1
-      fi
-
-      while IFS= read -r key; do
-        [[ -z $key ]] && continue
-        authorize_key "$key" && added=$((added + 1))
-      done <<<"$keys"
-
-      if (( added == 0 )); then
-        echo -e "\e[31mNo valid SSH keys found for GitHub user '$username'.\e[0m" >&2
-        exit 1
-      fi
-    }
-
-    authorize_pasted_key() {
-      local key
-
-      key=$(gum input --prompt "Public key> " --placeholder "ssh-ed25519 AAAA... user@host") || exit 1
-      if [[ -z $key ]]; then
-        echo -e "\e[31mNo SSH key given.\e[0m" >&2
-        exit 1
-      fi
-
-      authorize_key "$key" || exit 1
-    }
-
-    echo -e "\e[32mSetting up SSH server access with key-based authentication.\n\e[0m"
-
-    # omarchy-nix: the daemon + firewall are declarative on NixOS.
-    if systemctl is-enabled --quiet sshd 2>/dev/null; then
-      echo "OpenSSH daemon: enabled (managed declaratively — disable via services.openssh.enable = false)."
-    else
-      echo "OpenSSH daemon: NOT enabled."
-      echo "  Enable it in your flake config: services.openssh.enable = true"
-      echo "  (NixOS opens the firewall port automatically; no firewall rules needed.)"
+    if [[ ''${1:-} == "--active" ]]; then
+      systemctl is-enabled --quiet sshd 2>/dev/null
+      exit $?
     fi
-
-    echo
-    if [[ -n $KEY ]]; then
-      authorize_key "$KEY" || exit 1
-    else
-      case $(gum choose "Grab key from GitHub" "Paste key manually" --header "How would you like to add your SSH key?") in
-      "Grab key from GitHub") authorize_keys_from_github ;;
-      "Paste key manually") authorize_pasted_key ;;
-      *) exit 1 ;;
-      esac
-    fi
-
-    echo -e "\e[32m\nDone — your key is authorized.\e[0m"
-    echo "You can now connect with: ssh $USER@$(hostname)"
+    echo "NixOS: OpenSSH is declarative — configure services.openssh.enable in your flake and rebuild."
     EOF
-        chmod +x bin/omarchy-setup-security-sshd
-
-        # omarchy-remove-security-sshd: keep the authorized_keys cleanup
-        # prompt; disabling the daemon is a flake edit + rebuild.
-        overwrite_upstream bin/omarchy-remove-security-sshd <<'EOF'
-    #!/bin/bash
-    # omarchy:summary=Remove authorized SSH keys (the sshd daemon is declarative on NixOS)
-    # omarchy:requires-sudo=true
-
-    set -e
-
-    AUTHORIZED_KEYS="$HOME/.ssh/authorized_keys"
-
-    echo -e "\e[32mRemoving SSH server access.\n\e[0m"
-
-    # omarchy-nix: the daemon + firewall are declarative on NixOS.
-    if systemctl is-enabled --quiet sshd 2>/dev/null; then
-      echo "OpenSSH daemon: currently enabled (managed declaratively)."
-      echo "  To disable it: services.openssh.enable = false in your flake config, then rebuild."
-    else
-      echo "OpenSSH daemon: not enabled."
-    fi
-
-    if [[ -s $AUTHORIZED_KEYS ]]; then
-      echo
-      if gum confirm "Also remove all authorized SSH keys ($AUTHORIZED_KEYS)?"; then
-        rm -f "$AUTHORIZED_KEYS"
-        echo "Authorized keys removed."
-      else
-        echo "Keeping authorized keys."
-      fi
-    fi
-
-    echo -e "\e[32m\nDone.\e[0m"
-    EOF
-        chmod +x bin/omarchy-remove-security-sshd
-
-        # omarchy-remove-dev-env: mise/rustup/opam arms are user-level (kept).
-        # (Post-v4.0.2 upstream replaced the two pacman arms with
-        # omarchy-pkg-drop, which this port already routes declaratively —
-        # no substitution needed anymore.) Its sudo boundary probes call
-        # /usr/bin/sudo by absolute path (349ecc0); NixOS's setuid sudo is
-        # the /run/wrappers one.
-        substituteInPlace bin/omarchy-remove-dev-env \
-          --replace-fail '/usr/bin/sudo' '/run/wrappers/bin/sudo' \
-          --replace-fail '/usr/bin/rm' '${coreutils}/bin/rm'
+        chmod +x bin/omarchy-security-sshd
 
         # omarchy-remove-launcher-entry: on NixOS a .desktop outside $HOME
         # belongs to a system package — point at omarchy-nix-remove instead of
         # the pacman owner probe + pacman -Rns branch.
         substituteInPlace bin/omarchy-remove-launcher-entry \
-          --replace-fail 'if package_name="$(pacman -Qqo "$desktop_file" 2>/dev/null | head -1)" && [[ -n $package_name ]]; then' \
+          --replace-fail 'if package_name="$(pacman -Qqo -- "$desktop_file" 2>/dev/null | head -1)" && [[ -n $package_name ]]; then' \
                          'if [[ $desktop_file == /nix/store/* || $desktop_file == /run/current-system/* ]]; then' \
           --replace-fail "  quoted_package=\"\$(printf '%q' \"\$package_name\")\"" \
                          "  # (pacman owner probe removed)" \
           --replace-fail "  quoted_display=\"\$(printf '%q' \"\$display_name\")\"" \
                          "  # (pacman uninstall branch removed)" \
-          --replace-fail '  exec omarchy-launch-floating-terminal-with-presentation "echo Uninstalling $quoted_display...; sudo pacman -Rns $quoted_package"' \
+          --replace-fail '  uninstall_in_terminal "echo Uninstalling $quoted_display...; sudo pacman -Rns $quoted_package"' \
                          '  echo "NixOS: $display_name is a system package — remove it with omarchy-nix-remove (Menu -> Remove) or from your flake config." >&2; exit 1'
 
         # omarchy-version: print the package version from the store path; the
@@ -1198,12 +1016,12 @@ stdenv.mkDerivation (finalAttrs: {
           sed -i '/^#!/a source "$(dirname "''${BASH_SOURCE[0]}")/omarchy-nix-provider-path"\nexport PATH="$(omarchy_nix_provider_path)"' "$target"
         done
         substituteInPlace bin/omarchy-agent-account-exec \
-          --replace-fail '# mise removes its wrapper dispatch directories before calling us, so exec' \
-            $'source "$(dirname "''${BASH_SOURCE[0]}")/omarchy-nix-provider-path"\nexport PATH="$(omarchy_nix_provider_path)"\n\n# Remove the Nix dispatch directory before resolving the actual CLI, so exec' \
-          --replace-fail $'  # A mise dispatcher can exist before its CLI or first-run installer does.\n  # Omarchy declares these agents, so installing one leaves the user\'s config\n  # alone. A user who removed the preinstalls selects it in their own config.\n  export MISE_MINIMUM_RELEASE_AGE=0\n  if omarchy-mise-default-tools declares "$provider"; then\n    mise install --quiet "$provider"\n  else\n    mise use -g --quiet "$provider"\n  fi\n  agent_binary=$(mise which "$provider")' \
-            $'  echo "$provider is not installed. Use omarchy-nix-add install.ai.$provider and rebuild." >&2\n  exit 127' \
-          --replace-fail 'export PATH="''${MISE_DATA_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/mise}/command-wrappers/bin:$PATH"' \
-            'export PATH="''${OMARCHY_PATH:-/run/current-system/sw/share/omarchy}/agent-wrappers:$PATH"'
+          --replace-fail 'dispatchers="$HOME/.local/state/omarchy/agent-accounts/bin"' \
+            'dispatchers="''${OMARCHY_PATH:-/run/current-system/sw/share/omarchy}/agent-wrappers"' \
+          --replace-fail 'grep -vF /omarchy/agent-accounts/bin/' \
+            'grep -vF /agent-wrappers/' \
+          --replace-fail '  rm -f "$dispatchers/$provider"' \
+            '  # nix store dispatchers are read-only'
         mkdir -p agent-wrappers
         for provider in claude codex grok; do
           cat > "agent-wrappers/$provider" <<EOF
@@ -1214,16 +1032,12 @@ stdenv.mkDerivation (finalAttrs: {
         done
 
         substituteInPlace bin/omarchy-agent-account-add \
-          --replace-fail $'mise use -g "$package" >/dev/null 2>&1 || fail "$(omarchy-i18n agents.installCliFailed "$name")"' \
-            'fail "$name is not installed. Install it from Install > AI, then add the account again."' \
-          --replace-fail 'mise use -g "$package" || exit 1' \
-            'omarchy-nix-add "install.ai.$provider" || exit 1' \
-          --replace-fail '#!/bin/bash\nexec omarchy-launch-browser --private "$1"' \
-            '#!${bash}/bin/bash\nexec omarchy-launch-browser --private "$1"'
+          --replace-fail '#!/bin/bash\nexport HOME=' \
+            '#!${bash}/bin/bash\nexport HOME='
 
         substituteInPlace bin/omarchy-agent \
-          --replace-fail 'if omarchy-cmd-missing "$agent" && ! { [[ $agent == "openclaw" ]] && omarchy-pkg-present openclaw; }; then' \
-            'if omarchy-cmd-missing "$agent"; then'
+          --replace-fail 'if [[ $check_only != "true" ]] && omarchy-cmd-missing "$agent" && ! { [[ $agent == "openclaw" ]] && omarchy-pkg-present openclaw; }; then' \
+            'if [[ $check_only != "true" ]] && omarchy-cmd-missing "$agent"; then'
 
         # Omarchy's global mise defaults are replaced by the Nix catalog.
         # A successful declares probe would incorrectly enable lazy installs.
@@ -1254,7 +1068,7 @@ stdenv.mkDerivation (finalAttrs: {
     case "''${1:-}" in
       --check) installed ;;
       --now)
-        installed || omarchy-nix-add install.ai.openclaw
+        installed || omarchy-nix-add install.ai.desktop.openclaw
         installed
         ;;
       *) echo "Usage: omarchy-install-openclaw-cli <--check|--now>" >&2; exit 1 ;;
@@ -1368,9 +1182,9 @@ stdenv.mkDerivation (finalAttrs: {
 
         # Keep the new app-scaffolding guide vendored, but do not install its
         # Arch-only makepkg/PKGBUILD instructions into the user's agents.
-        substituteInPlace bin/omarchy-provision-user \
-          --replace-fail '  name=''${skill##*/}' \
-            $'  name=''${skill##*/}\n  [[ $name == omarchy-app ]] && continue'
+        substituteInPlace bin/omarchy-agent-skills-link \
+          --replace-fail '    skill=''${skill%/}' \
+            $'    skill=''${skill%/}\n    [[ ''${skill##*/} == omarchy-app ]] && continue'
         substituteInPlace migrations/1787843905.sh \
           --replace-fail '  name=''${name##*/}' \
             $'  name=''${name##*/}\n  [[ $name == omarchy-app ]] && continue'
@@ -1407,47 +1221,13 @@ stdenv.mkDerivation (finalAttrs: {
     EOF
         chmod +x bin/omarchy-update-available
 
-        # Point the failure trap at the full log (issue #55): the
-        # presentation window closes on any key (omarchy-show-done), so the
-        # error text vanishes with it. omarchy-update already tees everything
-        # through `script` into /tmp/omarchy-update.log — say so in the trap
-        # message and closing the window stops being destructive.
-        substituteInPlace bin/omarchy-update \
-          --replace-fail \
-            'correct the error, and retry the update.\n\nIf you need assistance' \
-            'correct the error, and retry the update.\n\nFull log: /tmp/omarchy-update.log\n\nIf you need assistance'
-
-        # Command-scoped sudo (quattro 349ecc0): omarchy-update, its sleep
-        # inhibitor and the sudo-no-update wrapper start under `bash -p`,
-        # verify the interpreter via /proc/$$/exe, and call every tool by an
-        # absolute /usr/bin path so a user PATH cannot substitute one. Keep
-        # the hardening, point it at NixOS's fixed locations: the setuid
-        # wrappers for sudo/pkexec, store paths for everything else. An
-        # unmapped /usr/bin tool fails the build instead of a live update.
-        substituteInPlace bin/omarchy-update \
-          --replace-fail 'PATH="$OMARCHY_PATH/bin:/usr/bin:/usr/sbin:/bin:/sbin"' \
-                         'PATH="$OMARCHY_PATH/bin:/run/wrappers/bin:/run/current-system/sw/bin"'
-        # Upstream requires a canonical OMARCHY_PATH that literally contains
-        # the entrypoint. The module's value is the stable system-profile
-        # path /run/current-system/sw/share/omarchy (a root-owned symlink
-        # chain into the store, never canonical), so canonicalise instead:
-        # the root must resolve into /nix/store, the command must be the
-        # entrypoint inside that resolved root, and the value itself must be
-        # canonical or exactly the system-profile path. That keeps the
-        # check's point (the selected root supplies the code that runs) and
-        # refuses a directory of symlinks to the real scripts as well as a
-        # user-owned link to the store that could be re-pointed afterwards.
         substituteInPlace bin/omarchy-security-functions \
-          --replace-fail 'PATH="$wrapper_dir:$OMARCHY_PATH/bin:/usr/bin:/usr/sbin:/bin:/sbin"' \
-                         'PATH="$wrapper_dir:$OMARCHY_PATH/bin:/run/wrappers/bin:/run/current-system/sw/bin"' \
           --replace-fail \
             $'  if [[ ''${OMARCHY_PATH:-} != /* || $(/usr/bin/realpath -e -- "$OMARCHY_PATH") != "$OMARCHY_PATH" ]] ||\n    ! { [[ $command_source == "$OMARCHY_PATH/bin/$command_name" ]] ||' \
             $'  local omarchy_root\n  if [[ ''${OMARCHY_PATH:-} != /* ]] ||\n    ! omarchy_root=$(/usr/bin/realpath -e -- "$OMARCHY_PATH") ||\n    [[ $omarchy_root != /nix/store/* ]] ||\n    [[ $OMARCHY_PATH != "$omarchy_root" && $OMARCHY_PATH != /run/current-system/sw/share/omarchy ]] ||\n    ! { [[ $command_source == "$omarchy_root/bin/$command_name" ]] ||'
         for f in \
-          bin/omarchy-update \
           bin/omarchy-security-functions \
-          bin/omarchy-update-stay-awake \
-          default/omarchy/sudo-no-update/sudo
+          bin/omarchy-update-stay-awake
         do
           # Pin the interpreter the startup check compares against. sed
           # matches nothing silently, so verify: an unpinned entrypoint would
@@ -1604,10 +1384,7 @@ stdenv.mkDerivation (finalAttrs: {
         substituteInPlace bin/omarchy-update-firmware \
           --replace-fail \
             $'if omarchy-cmd-missing fwupdmgr; then\n  omarchy-pkg-add fwupd\nfi\n\n' \
-            $'if omarchy-cmd-missing fwupdmgr; then\n  echo "NixOS: fwupdmgr not found. Enable services.fwupd.enable (omarchy module default) and rebuild."\n  exit 1\nfi\n\n' \
-          --replace-fail \
-            $'if [[ -d /sys/firmware/efi ]] && [[ -f /usr/lib/fwupd/efi/fwupdx64.efi ]]; then\n  sudo install -D /usr/lib/fwupd/efi/fwupdx64.efi /boot/EFI/arch/fwupdx64.efi\nfi\n\n' \
-            $'# omarchy-nix: upstream stages fwupdx64.efi on the ESP here;\n# the ESP is managed declaratively on NixOS (services.fwupd / boot.loader).\n\n'
+            $'if omarchy-cmd-missing fwupdmgr; then\n  echo "NixOS: fwupdmgr not found. Enable services.fwupd.enable (omarchy module default) and rebuild."\n  exit 1\nfi\n\n'
 
         # Migrations: full NixOS-aware rewrite of omarchy-migrate.
         # Upstream's runner is pacman-coupled (db.lck wait) and ran every
@@ -1813,8 +1590,8 @@ stdenv.mkDerivation (finalAttrs: {
         # mutate user state). Migrations handle their own dry-run internally.
         substituteInPlace bin/omarchy-update \
           --replace-fail \
-            $'  PATH="$user_path" "$OMARCHY_PATH/bin/omarchy-hook" post-update\n' \
-            $'  if [[ ''${OMARCHY_NIX_UPDATE_DRY_RUN:-} != 1 ]]; then\n    PATH="$user_path" "$OMARCHY_PATH/bin/omarchy-hook" post-update\n  fi\n'
+            $'  omarchy-hook post-update\n' \
+            $'  if [[ ''${OMARCHY_NIX_UPDATE_DRY_RUN:-} != 1 ]]; then\n    omarchy-hook post-update\n  fi\n'
 
         # Menu: Install Package / Remove Package → nix-native flows; the AUR
         # entry is deleted outright (no AUR analogue on NixOS — a dead item
@@ -1853,16 +1630,15 @@ stdenv.mkDerivation (finalAttrs: {
           --replace-fail "'omarchy-install-browser firefox'" "'omarchy-nix-add install.browser.firefox'" \
           --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-service-1password" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.service.1password'" \
           --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-service-dropbox" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.service.dropbox'" \
-          --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-service-spotify" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.service.spotify'" \
           --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-service-signal" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.service.signal'" \
           --replace-fail 'omarchy-install-and-launch Slack slack-desktop slack' \
             "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.service.slack'" \
           --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-service-tailscale" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.service.tailscale'" \
-          --replace-fail '  "install.service.nordvpn": {"icon":"󱇱","label":"NordVPN","disabled":"omarchy-pkg-present nordvpn-bin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-service-nordvpn"},' "" \
+          --replace-fail '  "install.service.nordvpn": {"icon":"󱇱","label":"NordVPN","when":"omarchy-region-global","disabled":"omarchy-pkg-present nordvpn-bin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-service-nordvpn"},' "" \
           --replace-fail '  "install.service.once": {"icon":"󰏖","label":"ONCE","disabled":"omarchy-pkg-present once-bin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-service-once"},' "" \
           --replace-fail "omarchy-install-and-launch Bitwarden 'bitwarden bitwarden-cli' bitwarden" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.service.bitwarden'" \
           --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-editor-vscode" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.editor.vscode'" \
-          --replace-fail "omarchy-install-and-launch Cursor cursor-bin cursor" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.editor.cursor'" \
+          --replace-fail "omarchy-install-and-launch 'Grok Build' cursor-bin cursor" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.editor.cursor'" \
           --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-editor-zed" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.editor.zed'" \
           --replace-fail "omarchy-install-and-launch 'Sublime Text' sublime-text-4 sublime_text" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.editor.sublime'" \
           --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-editor-helix" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.editor.helix'" \
@@ -1872,10 +1648,10 @@ stdenv.mkDerivation (finalAttrs: {
           --replace-fail "'omarchy-install-terminal foot'" "'omarchy-nix-add install.terminal.foot'" \
           --replace-fail "'omarchy-install-terminal ghostty'" "'omarchy-nix-add install.terminal.ghostty'" \
           --replace-fail "'omarchy-install-terminal kitty'" "'omarchy-nix-add install.terminal.kitty'" \
-          --replace-fail "omarchy-install-app 'LM Studio' lmstudio-bin" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.lm-studio'" \
-          --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-openclaw" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.openclaw'" \
-          --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-t3-code" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.t3-code'" \
-          --replace-fail 'if omarchy-cmd-present nvidia-smi; then ollama_pkg=ollama-cuda; elif omarchy-cmd-present rocminfo; then ollama_pkg=ollama-rocm; else ollama_pkg=ollama; fi; omarchy-install-app Ollama \"$ollama_pkg\"' "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.ollama'" \
+          --replace-fail "omarchy-install-app 'LM Studio' lmstudio-bin" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.desktop.lm-studio'" \
+          --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-openclaw" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.desktop.openclaw'" \
+          --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-t3-code" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.desktop.t3-code'" \
+          --replace-fail 'if omarchy-cmd-present nvidia-smi; then ollama_pkg=ollama-cuda; elif omarchy-cmd-present rocminfo; then ollama_pkg=ollama-rocm; elif omarchy-hw-aarch64-apple; then ollama_pkg=ollama-vulkan; else ollama_pkg=ollama; fi; omarchy-install-app Ollama \"$ollama_pkg\"' "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.ai.cli.ollama'" \
           --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-steam" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.gaming.steam'" \
           --replace-fail "omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-retroarch" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.gaming.retroarch'" \
           --replace-fail "omarchy-install-and-launch Minecraft minecraft-launcher minecraft-launcher" "omarchy-launch-floating-terminal-with-presentation 'omarchy-nix-add install.gaming.minecraft'" \
@@ -1995,16 +1771,11 @@ stdenv.mkDerivation (finalAttrs: {
         # attr is on the pin (re-checked 2026-10-17), so its entry is
         # dropped like muse/ori — revisit when an attr lands.
         for drop_key in \
-          setup.default.agent.agy \
-          setup.default.agent.ori \
-          setup.default.agent.cursor-agent \
-          setup.default.agent.muse \
-          setup.default.agent.kimi \
-          install.ai.hermes \
-          remove.ai.hermes \
-          install.ai.perplexity \
-          remove.ai.perplexity \
-          install.ai.claude
+          install.ai.desktop.hermes \
+          remove.ai.desktop.hermes \
+          install.ai.desktop.perplexity \
+          remove.ai.desktop.perplexity \
+          install.ai.desktop.claude
         do
           grep -q "\"$drop_key\":" default/omarchy/omarchy-menu.jsonc || {
             echo "omarchy-menu.jsonc: expected entry to drop is missing: $drop_key" >&2
@@ -2042,8 +1813,8 @@ stdenv.mkDerivation (finalAttrs: {
             exit 1
           fi
         done
-        grep -q '"install.ai.ollama":' default/omarchy/omarchy-menu.jsonc
-        sed -i '/"install.ai.ollama":/r ${agentMenuEntries}' default/omarchy/omarchy-menu.jsonc
+        grep -q '"install.ai.cli.ollama":' default/omarchy/omarchy-menu.jsonc
+        sed -i '/"install.ai.cli.ollama":/r ${agentMenuEntries}' default/omarchy/omarchy-menu.jsonc
 
         # omarchy-default-agent: upstream lazy-installs agents with
         # `mise use -g` (or, for Hermes/OpenClaw, their own installers);
@@ -2058,16 +1829,14 @@ stdenv.mkDerivation (finalAttrs: {
         # agent_* lines are rewritten and the (now unreferenced) helper is
         # left as harmless dead code.
         substituteInPlace bin/omarchy-default-agent \
-          --replace-fail 'agent_present() { user_install || mise where "$agent_package" &>/dev/null; }' \
+          --replace-fail 'agent_present() { omarchy-install-ai-cli --check "$agent"; }' \
                          'agent_present() { ! omarchy-cmd-missing "$agent"; }' \
-          --replace-fail $'agent_install() {\n    user_install && return\n    if omarchy-mise-default-tools declares "$agent_package"; then\n      mise install "$agent_package"\n    else\n      mise use -g "$agent_package"\n    fi\n  }' \
+          --replace-fail 'agent_install() { omarchy-install-ai-cli "$agent"; }' \
                          'agent_install() { ! omarchy-cmd-missing "$agent" || omarchy-nix-add "install.ai.$agent"; }' \
           --replace-fail 'agent_present() { "$agent_installer" --check; }' \
                          'agent_present() { ! omarchy-cmd-missing "$agent"; }' \
           --replace-fail 'agent_install() { "$agent_installer" --now; }' \
-                         'agent_install() { ! omarchy-cmd-missing "$agent" || omarchy-nix-add "install.ai.$agent"; }' \
-          --replace-fail 'echo "Could not install $name with mise" >&2' \
-                         'echo "Could not install $name from the nix catalog" >&2'
+                         'agent_install() { ! omarchy-cmd-missing "$agent" || omarchy-nix-add "install.ai.$agent"; }'
 
         # Menu icon font: the vendored font ships one glyph per app
         # (default/fonts/omarchy/README.md catalogues them, up to U+E90F).
@@ -3067,12 +2836,21 @@ stdenv.mkDerivation (finalAttrs: {
     EOF
     chmod +x "$dest/bin/omarchy-nix-search"
 
+    find "$dest/default/splash" -maxdepth 1 -type f -exec sed -i '1s|^#!/usr/bin/ash$|#!/bin/sh|' {} +
+    chmod -x "$dest/default/games/vibes-server.mjs"
+    substituteInPlace "$dest/bin/omarchy-menu-keybindings" \
+      --replace-fail 'timeout 10 lua -E -' 'timeout 10 ${lua5_4}/bin/lua -E -'
+
     runHook postInstall
   '';
 
   # Gio/GLib clients get their interpreter and typelibs per executable,
   # without changing the session's Python environment.
   nativeBuildInputs = [ makeWrapper ];
+  buildInputs = [
+    python3
+    perl
+  ];
 
   postFixup = ''
     for command in omarchy-file-select omarchy-dev-notification-demo; do

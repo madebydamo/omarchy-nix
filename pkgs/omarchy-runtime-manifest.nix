@@ -75,22 +75,14 @@
       class = "declarative-note";
       note = "Hibernation is declarative: remove boot.resumeDevice + swapDevices from your hardware-configuration.nix.";
     };
-    omarchy-setup-security-fido2 = {
+    omarchy-security-fido2 = {
       class = "declarative-note";
       note = "Security-key (U2F) auth is declarative: configure security.pam.u2f in your flake config.";
-    };
-    omarchy-remove-security-fido2 = {
-      class = "declarative-note";
-      note = "Security-key (U2F) auth is declarative: adjust security.pam.u2f in your flake config.";
     };
     omarchy-sudo-passwordless = {
       class = "nixos-adapted";
       # The bar probes Omarchy's temporary grant, which does not exist here.
       allow = [ ];
-    };
-    omarchy-setup-direct-boot = {
-      class = "declarative-note";
-      note = "Boot entries are declarative: configure boot.loader.* (systemd-boot / EFISTUB) in your flake config.";
     };
     omarchy-toggle-hybrid-gpu = {
       class = "declarative-note";
@@ -114,19 +106,7 @@
       class = "declarative-note";
       note = "Xbox controllers: use Menu -> Remove -> Gaming -> Xbox Controllers, or set hardware.xpadneo.enable = false in your flake config.";
     };
-    omarchy-refresh-plymouth = {
-      class = "declarative-note";
-      note = "Boot splash is declarative: omarchy.plymouth.enable / boot.plymouth is applied at rebuild time.";
-    };
     omarchy-plymouth-set = {
-      class = "declarative-note";
-      note = "Boot splash is declarative: omarchy.plymouth.enable / boot.plymouth is applied at rebuild time.";
-    };
-    omarchy-plymouth-set-by-theme = {
-      class = "declarative-note";
-      note = "Boot splash is declarative: omarchy.plymouth.enable / boot.plymouth is applied at rebuild time.";
-    };
-    omarchy-plymouth-reset = {
       class = "declarative-note";
       note = "Boot splash is declarative: omarchy.plymouth.enable / boot.plymouth is applied at rebuild time.";
     };
@@ -146,13 +126,9 @@
     # per user. NixOS enables it system-wide (services.gnome.gcr-ssh-agent,
     # default follows gnome-keyring, which the module turns on), and a user
     # `systemctl --user disable` cannot undo a unit enabled from /etc.
-    omarchy-setup-security-ssh-agent = {
+    omarchy-security-ssh-agent = {
       class = "declarative-note";
       note = "The SSH agent is declarative: services.gnome.gcr-ssh-agent.enable (on by default with omarchy's gnome-keyring) already runs gcr-ssh-agent and exports SSH_AUTH_SOCK.";
-    };
-    omarchy-remove-service-ssh-agent = {
-      class = "declarative-note";
-      note = "The SSH agent is declarative: set services.gnome.gcr-ssh-agent.enable = false in your flake config and rebuild.";
     };
     omarchy-remove-service-tailscale = {
       class = "declarative-note";
@@ -185,10 +161,6 @@
     omarchy-reinstall-configs = {
       class = "declarative-note";
       note = "User configs are seeded by Home Manager: remove the file under ~/.config and rebuild (home-manager switch) to re-seed it.";
-    };
-    omarchy-refresh-sddm = {
-      class = "declarative-note";
-      note = "The SDDM theme is declarative: omarchy.sddm.theme = true points services.displayManager.sddm.theme at the packaged theme (pkgs/sddm-omarchy-theme.nix).";
     };
     omarchy-dev-install-ydoo = {
       class = "declarative-note";
@@ -225,13 +197,9 @@
     };
     # v4.0.2 sudoless Docker toggle: `usermod -aG docker` / `gpasswd -d` are
     # account mutations; on NixOS group membership is part of the flake.
-    omarchy-setup-security-sudoless-docker = {
+    omarchy-security-sudoless-docker = {
       class = "declarative-note";
-      note = "Group membership is declarative: add \"docker\" to users.users.<name>.extraGroups in your flake config and rebuild (then log out/in — the docker group is passwordless root, the same warning upstream shows).";
-    };
-    omarchy-remove-security-sudoless-docker = {
-      class = "declarative-note";
-      note = "Group membership is declarative: remove \"docker\" from users.users.<name>.extraGroups in your flake config and rebuild.";
+      note = "Group membership is declarative: manage \"docker\" in users.users.<name>.extraGroups in your flake config and rebuild.";
     };
     # Lutris comes from the catalog (the menu routes to omarchy-nix-add);
     # upstream's script ends with `sudo sed -i … /usr/bin/lutris` to pin
@@ -273,26 +241,11 @@
       class = "declarative-note";
       note = "Locales are declarative: add the language to i18n.supportedLocales in your flake config, rebuild, then pick it in Setup > Language again.";
     };
-    # 33783b1: read-only efibootmgr probe for Setup > Direct Boot (hidden
-    # menu id setup.direct-boot; its setup command is a declarative-note
-    # stub, so the probe is unreachable from the menu and only lists boot
-    # entries when run by hand).
-    omarchy-boot-direct = {
-      class = "user-safe";
-      allow = [ "initrd-boot" ];
-    };
-    # (The USB/Thunderbolt approval subsystem was fully reverted upstream at
-    # 33783b1: its 21 bin scripts, two user units, polkit rules, sudoers
-    # grants and menu entries are gone. The classifications above went with
-    # them; usbguard/bolt stay consumer-declared.)
 
     # --- nixos-adapted: hand-rewritten in pkgs/omarchy.nix postPatch --------
     # (system mutations removed; user-state flows kept; `allow` lists the
     # audited privileged leftovers)
-    omarchy-setup-security-sshd = {
-      class = "nixos-adapted";
-    };
-    omarchy-remove-security-sshd = {
+    omarchy-security-sshd = {
       class = "nixos-adapted";
     };
     omarchy-remove-dev-env = {
@@ -392,7 +345,7 @@
     };
     omarchy-security-functions = {
       class = "nixos-adapted";
-      allow = [ "sudo" ];
+      allow = [ ];
     };
     omarchy-update-stay-awake = {
       class = "nixos-adapted";
@@ -597,7 +550,10 @@
     #   unlocks with whatever passphrase the header holds).
     omarchy-drive-password = {
       class = "user-safe";
-      allow = [ "sudo" ];
+      allow = [
+        "account-tools"
+        "sudo"
+      ];
     };
     # - transient device state: Apple Studio Display brightness through
     #   asdcontrol (packaged here) on the hiddev node.
@@ -632,6 +588,244 @@
       class = "user-safe";
       allow = [ "systemctl-user" ];
     };
+    # Upstream 2026-10..2026-12 additions: user-scoped / read-only helpers
+    # vs Arch system mutators stubbed with declarative-note.
+    omarchy-agent-resume = {
+      class = "user-safe";
+      allow = [ "systemctl-user" ];
+    };
+    omarchy-apply-bluetooth-privacy = {
+      class = "user-safe";
+      allow = [
+        "sudo"
+        "systemctl-restart"
+      ];
+    };
+    omarchy-apply-gpu-memory = {
+      class = "declarative-note";
+      note = "GPU memory limits are declarative: set boot.kernelParams (e.g. ttm.pages_limit / amdgpu.gttsize) in your flake config and rebuild.";
+    };
+    omarchy-apply-timezone = {
+      class = "declarative-note";
+      note = "Timezone is declarative: set time.timeZone / omarchy.timezone in your flake config and rebuild.";
+    };
+    omarchy-boot-backend = {
+      class = "user-safe";
+      allow = [ "snapper" ];
+    };
+    omarchy-boot-cmdline = {
+      class = "declarative-note";
+      note = "Kernel command line parameters are declarative: set boot.kernelParams in your flake config and rebuild.";
+    };
+    omarchy-boot-partitions = {
+      class = "user-safe";
+      allow = [ "etc-sysconf" ];
+    };
+    omarchy-boot-rebuild = {
+      class = "declarative-note";
+      note = "Boot images are managed by NixOS: run nixos-rebuild switch / boot.";
+    };
+    omarchy-boot-switch = {
+      class = "declarative-note";
+      note = "Boot loader selection is declarative: configure boot.loader in your flake config and rebuild.";
+    };
+    omarchy-boot-sync = {
+      class = "declarative-note";
+      note = "Boot entries are managed by NixOS: run nixos-rebuild switch / boot.";
+    };
+    omarchy-boot-sync-initcpio = {
+      class = "declarative-note";
+      note = "Initrd is managed by NixOS: configure boot.initrd in your flake config and rebuild.";
+    };
+    omarchy-camera-guard = {
+      class = "user-safe";
+      allow = [
+        "pacman"
+        "systemctl-user"
+      ];
+    };
+    omarchy-camera-tuning = {
+      class = "user-safe";
+      allow = [ "systemctl-user" ];
+    };
+    omarchy-cmd-run = {
+      class = "user-safe";
+      allow = [ "sudo" ];
+    };
+    omarchy-device-gpu-hybrid = {
+      class = "declarative-note";
+      note = "Hybrid GPU mode is declarative: configure PRIME / supergfxd in your flake config and rebuild.";
+    };
+    omarchy-device-keyboard-toprow = {
+      class = "declarative-note";
+      note = "Keyboard fnmode / top-row defaults are declarative: set boot.extraModprobeConfig in your flake config and rebuild.";
+    };
+    omarchy-hibernation-encrypted = {
+      class = "user-safe";
+      allow = [ "etc-sysconf" ];
+    };
+    omarchy-hw-mt7925-bluetooth-shutdown = {
+      class = "user-safe";
+      allow = [ "modprobe" ];
+    };
+    omarchy-install-browser-extensions = {
+      class = "declarative-note";
+      note = "Browser extensions are declarative: configure programs.chromium.extensions in your flake config and rebuild.";
+    };
+    omarchy-install-dictation-hex = {
+      class = "declarative-note";
+      note = "Dictation packages are declarative: add them in your flake config and rebuild.";
+    };
+    omarchy-install-gaming-tools = {
+      class = "declarative-note";
+      note = "Gaming tools are declarative: enable programs.gamemode / programs.gamescope / mangohud in your flake config and rebuild.";
+    };
+    omarchy-launch-versions = {
+      class = "user-safe";
+      allow = [ "pacman" ];
+    };
+    omarchy-luks-tpm2 = {
+      class = "declarative-note";
+      note = "LUKS TPM2/FIDO2 unlock is declarative: configure boot.initrd.systemd and boot.initrd.luks.devices in your flake config and rebuild.";
+    };
+    omarchy-models = {
+      class = "declarative-note";
+      note = "Local LLM packages and services are declarative: configure them in your flake config and rebuild.";
+    };
+    omarchy-n1x-gpu-modules = {
+      class = "user-safe";
+      allow = [ "usr-lib" ];
+    };
+    omarchy-network-captive-dns = {
+      class = "user-safe";
+      allow = [ "etc-sysconf" ];
+    };
+    omarchy-network-speedtest = {
+      class = "user-safe";
+      allow = [ "sudo" ];
+    };
+    omarchy-network-suggest-timezone = {
+      class = "user-safe";
+      allow = [ "sudo" ];
+    };
+    omarchy-pkg-add-curated = {
+      class = "declarative-note";
+      note = "Curated packages are declarative on NixOS: add them to your flake or use omarchy-nix-add.";
+    };
+    omarchy-realtime-repair = {
+      class = "declarative-note";
+      note = "RealtimeKit is declarative: set security.rtkit.enable = true in your flake config and rebuild.";
+    };
+    omarchy-region-set = {
+      class = "declarative-note";
+      note = "Regional defaults are declarative: configure i18n / locale / mirrors in your flake config and rebuild.";
+    };
+    omarchy-remove-dictation-hex = {
+      class = "declarative-note";
+      note = "Dictation packages are declarative: remove them from your flake config and rebuild.";
+    };
+    omarchy-remove-service-dropbox = {
+      class = "declarative-note";
+      note = "Dropbox is declarative: remove it from your flake config or use omarchy-nix-remove.";
+    };
+    omarchy-restart-browser = {
+      class = "user-safe";
+      allow = [ "systemctl-user" ];
+    };
+    omarchy-rollcall = {
+      class = "user-safe";
+      allow = [ "usr-lib" ];
+    };
+    omarchy-security-passwordless-login = {
+      class = "declarative-note";
+      note = "Autologin / passwordless login is declarative: configure omarchy.autologin / services.displayManager in your flake config and rebuild.";
+    };
+    omarchy-security-secure-boot = {
+      class = "declarative-note";
+      note = "UEFI Secure Boot is declarative on NixOS (e.g. via lanzaboote in your flake config).";
+    };
+    omarchy-security-tpm = {
+      class = "declarative-note";
+      note = "TPM2 disk unlock is declarative: configure boot.initrd.systemd and boot.initrd.luks.devices in your flake config.";
+    };
+    omarchy-setup-hostname = {
+      class = "declarative-note";
+      note = "Hostname is declarative: set networking.hostName in your flake config and rebuild.";
+    };
+    omarchy-setup-security-fingerprint-enroll = {
+      class = "user-safe";
+      allow = [
+        "etc-sysconf"
+        "pacman"
+      ];
+    };
+    omarchy-setup-security-secure-boot-resume = {
+      class = "declarative-note";
+      note = "UEFI Secure Boot is declarative on NixOS (e.g. via lanzaboote in your flake config).";
+    };
+    omarchy-shell = {
+      class = "user-safe";
+      allow = [ "etc-sysconf" ];
+    };
+    omarchy-system = {
+      class = "user-safe";
+      allow = [ "systemctl-user" ];
+    };
+    omarchy-system-login = {
+      class = "declarative-note";
+      note = "Login manager / autologin is declarative: configure omarchy.autologin / services.displayManager in your flake config.";
+    };
+    omarchy-system-login-recover = {
+      class = "user-safe";
+      allow = [ "systemctl-restart" ];
+    };
+    omarchy-system-session = {
+      class = "user-safe";
+      allow = [ "systemctl-user" ];
+    };
+    omarchy-system-sleep-brcmfmac = {
+      class = "user-safe";
+      allow = [ "modprobe" ];
+    };
+    omarchy-system-sleep-facetimehd = {
+      class = "user-safe";
+      allow = [
+        "modprobe"
+        "systemctl-restart"
+      ];
+    };
+    omarchy-system-tiny = {
+      class = "declarative-note";
+      note = "Minimal/tiny session mode is declarative: configure your NixOS specialisation in your flake config.";
+    };
+    omarchy-tailscale-bridge = {
+      class = "user-safe";
+      allow = [ "systemctl-user" ];
+    };
+    omarchy-theme-set-splash-colors = {
+      class = "declarative-note";
+      note = "Boot splash theme colors are declarative: configure boot.plymouth in your flake config and rebuild.";
+    };
+    omarchy-update-apple-graphics = {
+      class = "declarative-note";
+      note = "Graphics drivers are declarative: configure hardware.graphics in your flake config and rebuild.";
+    };
+    omarchy-update-boot-splash = {
+      class = "declarative-note";
+      note = "Boot splash is declarative: configure omarchy.plymouth / boot.plymouth in your flake config and rebuild.";
+    };
+    omarchy-update-keyring-wkd-sync = {
+      class = "declarative-note";
+      note = "Arch keyring sync is not used on NixOS.";
+    };
+    omarchy-update-memory = {
+      class = "declarative-note";
+      note = "Memory, zram, and GPU memory tuning are declarative: configure zramSwap, boot.kernel.sysctl, and boot.kernelParams in your flake config.";
+    };
+    omarchy-update-qualcomm-device-trees = {
+      class = "declarative-note";
+      note = "Device trees are managed by NixOS: configure hardware.deviceTree in your flake config and rebuild.";
+    };
   };
 
   # Non-bin files in the scan (install/user/**, default/bash/fns/*), by
@@ -652,6 +846,14 @@
       class = "port-owned";
       allow = [ "systemctl-user" ];
     };
+    # First-run speaker tuning probe (read-only / hardware checks).
+    "install/user/first-run/audio-tuning.sh" = {
+      class = "user-safe";
+      allow = [
+        "etc-sysconf"
+        "modprobe"
+      ];
+    };
     # Read-only probe of /etc/pam.d/omarchy-lock-fingerprint (the module
     # writes it when omarchy.fingerprint.enable is set); "Enable sudo and
     # unlocking" is notification prose. The invitation leads to the
@@ -660,7 +862,6 @@
       class = "user-safe";
       allow = [
         "etc-sysconf"
-        "sudo"
       ];
     };
     # ASUS ROG + ALC285 only: amixer levels and a best-effort
@@ -692,26 +893,18 @@
   # time (their scripts are declarative-note stubs; no NixOS runtime
   # implementation exists).
   hiddenMenuIds = [
-    "setup.direct-boot"
     "setup.security.fido2"
     "setup.security.passwordless-sudo"
     "remove.security.fido2"
     "trigger.hardware.hybrid-gpu-on"
     "trigger.hardware.hybrid-gpu-off"
-    "update.config.plymouth"
     "update.kernel"
-    "appearance.unlock"
-    "update.timezone"
     # AUR-only browsers (zen-browser-bin, brave-origin-bin) — not in nixpkgs,
     # and their installer scripts also mutate /etc policy dirs (stubbed).
     "install.browser.zen"
     "install.browser.brave-origin"
     "remove.browser.zen"
     "remove.browser.brave-origin"
-    # v4.0.0 Setup > Reset Computer: btrfs @factory snapshot + limine ISO
-    # machinery (omarchy-system-factory-reset is a declarative-note stub);
-    # NixOS rolls back via boot generations.
-    "setup.reset"
     # v4.0.2 Setup/Remove > Security > Sudoless Docker: usermod/gpasswd docker
     # (stubbed declarative-note — group membership is users.users.<name>.
     # extraGroups on NixOS, with the same passwordless-root warning).
@@ -725,11 +918,27 @@
     "setup.network.dns.cloudflare"
     "setup.network.dns.google"
     "setup.network.dns.custom"
-    # 8b4eae6 Setup/Remove > SSH Agent: gcr-ssh-agent is enabled declaratively
-    # (services.gnome.gcr-ssh-agent); both scripts are declarative-note stubs.
-    "setup.security.ssh-agent"
-    "remove.service.ssh-agent"
-    # f2a39c4 USB/Thunderbolt approval entries were fully reverted upstream
-    # at 33783b1 (the feature no longer exists there either).
+    "setup.network.dns.alidns"
+    "setup.network.hostname"
+    "setup.region.timezone"
+    "setup.region.edition.global"
+    "setup.region.edition.cn"
+    "setup.security.ssh.switch"
+    "setup.security.ssh.gcr-off"
+    "setup.security.secure-boot"
+    "setup.security.passwordless-login"
+    "setup.security.tpm"
+    "install.browser.chromium"
+    "install.browser.ladybird"
+    "remove.browser.chromium"
+    "remove.browser.ladybird"
+    "install.cli.cloudflare"
+    "install.cli.github"
+    "install.cli.hunk"
+    "install.gaming.tools"
+    "remove.dictation.hex"
+    "remove.factory-reset"
+    "system.tiny"
+    "update.hardware.ram-tuning"
   ];
 }
