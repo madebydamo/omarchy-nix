@@ -25,8 +25,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "sddm-omarchy-theme";
   inherit version;
 
-  src = omarchy-src;
-  sourceRoot = "source/default/sddm";
+  src = ./sddm-omarchy-theme;
 
   dontBuild = true;
 
