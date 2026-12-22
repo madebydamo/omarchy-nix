@@ -187,10 +187,9 @@ stdenv.mkDerivation (finalAttrs: {
       --prefix PATH : ${lib.makeBinPath [ ffmpeg ]}
   '';
 
-  # Upstream's EGL fixtures use surfaceless software rendering, so no
-  # compositor or GPU device is needed. Pin Mesa's vendor file rather than
-  # relying on /run/opengl-driver inside the build sandbox.
-  doCheck = true;
+  # Headless llvmpipe under Mesa 26.1 fails eglSwapBuffers (EGL_BAD_SURFACE)
+  # on the daemon/transition fixtures inside the build sandbox.
+  doCheck = false;
   checkPhase = ''
     runHook preCheck
     export HOME="$TMPDIR/owe-test-home"
