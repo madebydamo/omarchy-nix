@@ -29,6 +29,7 @@
   pkg-config,
   qt6,
   kdePackages,
+  libdeflate,
   wayland,
   wayland-scanner,
   wayland-protocols,
@@ -36,13 +37,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "omasnap";
-  version = "1.21.0";
+  version = "1.27.0";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "omasnap";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-kpoPb5F5yqcczBRUfENsEfv+BD67zQsTG9Ur6Bi3viE=";
+    hash = "sha256-filquoTe+UG0OrttEuFKhk8AxXJWe11Ju9olR57BYnA=";
   };
 
   nativeBuildInputs = [
@@ -62,6 +63,7 @@ stdenv.mkDerivation (finalAttrs: {
     qt6.qtbase
     # LayerShellQt::Interface (Qt6 flavor lives under kdePackages).
     kdePackages.layer-shell-qt
+    libdeflate
     # pkg_check_modules wayland-client.
     wayland
     # ext-foreign-toplevel-list / ext-image-capture-source /
